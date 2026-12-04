@@ -1,0 +1,70 @@
+# Kyutai research inventory
+
+Snapshot: 2026-12-04. Sources: https://kyutai.org (blog, papers), https://huggingface.co/kyutai (97 models, 13 datasets, 18 collections, 6 Spaces), https://github.com/kyutai-labs (37 repos).
+
+**Reliability:** compiled from listing pages and READMEs. Model cards were not opened, so weight licenses marked "?" are unverified. Nothing has been run yet. Items marked ⚠ must be checked before we rely on them.
+
+## 1. Projects by family
+
+### Speech and audio (Kyutai's core)
+
+| Project | What it does | Released | Size / hardware | License (code / weights) | Official public demo |
+|---|---|---|---|---|---|
+| **Moshi** | Full-duplex voice dialogue: listens and speaks at the same time, ~200 ms latency | 2024-09 | 7B, GPU ~24 GB (PyTorch); MLX on Mac; Rust | MIT/Apache / CC-BY 4.0 | moshi-chat.kyutai.org |
+| **Mimi** | Neural audio codec: 24 kHz speech → 12.5 frames/s, 1.1 kbps | 2024-09 | 96M | Apache / CC-BY 4.0 | none (explainer blog post 2025-10 + `nanoGPTaudio`, `neural-audio-codecs-anims`) |
+| **Interactivity alignment** | RL post-training of Moshi for pauses, turn-taking, backchannels, interruptions | 2026-06 | 8B, GPU | ? | samples dataset only |
+| **MoshiRAG** | Moshi looks things up while still talking (async retrieval) | 2026-04 | 8B + retrieval LLM, 24 GB+ GPU, complex setup | MIT/Apache / CC-BY 4.0 | none |
+| **MoshiVis** | Moshi that talks about an image | 2025-03 | 9B, GPU ~24 GB | MIT/Apache / CC-BY 4.0 (vision encoder ⚠) | vis.moshi.chat |
+| **Hibiki** | Simultaneous speech translation FR→EN, keeps the speaker's voice | 2025-02 | 1B / 2B; GPU, MLX, iPhone | MIT/Apache / CC-BY 4.0 | samples Space only |
+| **Hibiki-Zero** | Same idea, FR/ES/PT/DE→EN, trained without word alignments | 2026-02 | 3B, GPU 8–12 GB, `uvx hibiki-zero serve` | MIT / ? | samples Space only — **no live demo** |
+| **Kyutai STT** | Streaming speech-to-text, word timestamps, semantic voice-activity detection | 2025-06 | 1B (EN+FR, 0.5 s delay), 2.6B (EN); GPU | MIT/Apache / CC-BY 4.0 | via unmute.sh |
+| **Kyutai TTS 1.6B** | Streaming text-to-speech, EN+FR, voice conditioning | 2025-07 | 1.6B, GPU | ? | via unmute.sh |
+| **Unmute** | Gives any text LLM ears and a voice (STT + LLM + TTS) | 2025-05 | GPU ≥16 GB, Docker, Linux only | MIT / ? | unmute.sh |
+| **Pocket TTS** | TTS with voice cloning that runs on a laptop CPU, faster than real time; 6+ languages; models from 100M down to 1.9M params; training code released; RL update today (2026-12-04) | 2026-01 → now | CPU (2 cores), ~200 ms to first audio; community WASM / ONNX-web ports ⚠ | MIT / ? (per-voice licenses) | kyutai.org/pocket-tts |
+| **Invincible Voice** | Dialogue assistant for people with ALS, built on STT + TTS | 2026-02 | — | MIT | invincible-voice.com |
+| **Voice of Reason** | RL for spoken math (GLM-4-Voice) | 2026-09 | 9B | ? | none |
+| **MuScriptor** | Multi-instrument music → MIDI | 2026-07 | 0.1–1B | ? | muscriptor.kyutai.org (+ your MuBirds) |
+
+### Vision, video, world models
+
+| Project | What it does | Released | Size / hardware | License | Official demo |
+|---|---|---|---|---|---|
+| **AURA** | Portrait photo + speech → streaming talking-head video | 2026-11 | 1.3B (576p, ~16–20 fps on H100) / 5B; GPU | weights **non-commercial** (CC BY-NC; 5B: Snap NC) | aura.kyutai.org (with Unmute) |
+| **OVIE** | New viewpoints of a scene from a single photo, 116 FPS | 2026-04 | 0.1B | code: no license shown ⚠ | none |
+| **CASA** | Vision-language model with cross-attention; real-time video captioning | 2025-12 | 3–4B, GPU | MIT / ? | gallery Space |
+| **CADRE** | Video autoencoders for interactive world models | 2026-10 | 0.6B | MIT / ? | "live demo" mentioned ⚠ |
+| **MIRA** | Playable multiplayer Rocket League world model (with General Intuition, Epic) | 2026-07 | 5B, B200 | ? | mira-wm.com |
+| **Surflo** | 3D surfaces from unposed photos | 2026-07 | — | — | none |
+| **REKI** | Robot vision-language-action model | 2026-10 | 2.4B | MIT / CC BY-NC-SA | none |
+
+### Text / LLM and methods
+
+| Project | What it does | Released | Notes |
+|---|---|---|---|
+| **Helium 1** | 2B multilingual LLM, plus domain variants (books, science, wiki…) | 2025-04 | GPU or CPU-quantized |
+| **Kairos** | How the date of training data affects an LLM; 6B model pretrained on time-ordered web data; temporal QA benchmark | 2026-05 | ⚠ whether intermediate "by date" checkpoints are public |
+| **ARC-Encoder** | Compresses LLM context into fewer continuous vectors | 2026-04 | technical |
+| **Modular tokenizers, Neutral residues, Logit-PSV, FID lottery, Drifting, Structure-agnostic distillation** | Methods papers | 2025–26 | hard to turn into a public demo |
+
+## 2. First assessment for a demo
+
+Criteria: explainable to the general public, fun or shareable, **reliably hostable** (no permanent paid GPU), not just a copy of an existing official demo.
+
+| Candidate | Explain | Fun | Hosting | Duplicates official demo? | Comment |
+|---|---|---|---|---|---|
+| **Pocket TTS** | ✅ "a voice that fits on a laptop CPU" | ✅ voice cloning, games with voices | ✅ CPU (HF free CPU Space) or even in-browser ⚠ | partly (try-it page exists) | Strongest on "it works". Voice cloning needs safeguards (consent, prohibited uses). Today's RL release is very recent. |
+| **Mimi codec** | ✅ "how an AI turns sound into tokens" | ✅ if playful (hear your voice at different bitrates) | ✅ probably CPU ⚠ | no live demo | Explains the foundation of all their speech models. |
+| **Hibiki-Zero** | ✅ "it translates while you're still talking, in your own voice" | ✅ | ⚠ GPU 8–12 GB (Kyutai GPU or ZeroGPU in non-live mode) | no live demo | Fills a gap; hosting is the risk. |
+| **Moshi (+ interactivity)** | ✅ full-duplex vs walkie-talkie | ✅ | ❌ 24 GB GPU live | yes | Hard to beat moshi.chat. |
+| **AURA** | ✅ | ✅ | ❌ GPU, non-commercial weights | yes | Deepfake concerns. |
+| **OVIE** | ✅ "step into your photo" | ✅ | ✅ 0.1B, maybe CPU ⚠ | no | Further from Kyutai's speech identity; license unclear. |
+| **Kairos** | ✅ "an AI frozen in time" | ✅ | ⚠ 6B GPU | no | Depends on public dated checkpoints ⚠. |
+| **Kyutai STT** | ✅ semantic VAD, live timestamps | ~ | ⚠ GPU | via Unmute | Better as a component. |
+
+## 3. To verify next
+
+1. Weight licenses on model cards: Pocket TTS, Hibiki-Zero, TTS 1.6B, OVIE, Kairos.
+2. Pocket TTS: does it run on the free Hugging Face CPU tier with acceptable latency? State of the in-browser ports.
+3. Mimi: CPU speed for encode/decode at several bitrates (number of codebooks).
+4. Hibiki-Zero: VRAM and latency on the L40S.
+5. Kairos: are dated checkpoints public?
