@@ -55,3 +55,19 @@ Outputs copied locally to `test-audio/` (gitignored).
 - 12.6 GB VRAM per model, load 2 s (cached), ~0.9 s for 30 tokens, greedy decoding.
 - Time effect visible: "The most popular AI chatbot in the world is" → 2020/2022: no mention of ChatGPT; 2024/2025: "ChatGPT, … OpenAI".
 - Problems for a public demo: base model (not aligned): repetitions, factual errors ("re-elected in 2020"), and the 2020 model produced an offensive completion on a neutral prompt. Would need curated prompts or filtering.
+
+### OVIE with a line drawing and a user camera layout (`ovie_cams.py`)
+- Inputs: `test_OVIE_lines.png` (crayon-style drawing on white) and the Hopper sample. Camera layout from `camPosOVIE.jpg` (top view), measured relative to the green camera: red x=-0.45D, z=+0.70D, turned 20° right; magenta x=+0.59D, z=+0.75D, turned 59° left. Scene distance D unknown → tested D=1.5 and D=3. Also "gentle" variants within OVIE's training range (rotations ≤ 25°, from `configs/config_ovie.yaml`).
+- Camera convention (from `train.py` / `utils/reprojections.py`): pose of the new camera in the source camera frame (camera-to-source), OpenCV axes (x right, y down, z forward).
+- Hopper: red as drawn and both gentle views plausible; magenta as drawn (59°) breaks (scene reinvented, smeared pumps).
+- Line drawing: identity view fine; every moved view breaks (figure duplicated, white background turned into paper/paint texture, tree smeared). Hypothesis: no depth cues in a flat drawing on white, far from the training images (photos).
+- Small moves (0.1–0.3 units, 5–10°), three checkpoints (`ovie_small.py`, grid `test-audio/ovie/small_moves.png`): **ovie** and **ovie-512** still redraw the drawing even for tiny moves (thicker strokes, duplicated arms, smeared tree; ovie-512 slightly cleaner). **ovie-ft-dl3dv** (fine-tuned on real scenes) keeps the drawing clean but moves it like a flat sheet of paper: no visible depth between figure and tree. Hopper: all three checkpoints give plausible small moves.
+- Conclusion: OVIE does not turn a flat line drawing into a 3D scene; at best (ft-dl3dv) it is treated as flat paper. Paintings or photos with perspective work.
+- Issues: `kyutai/ovie-512` and `ovie-ft-*` have no `v1.0` revision and their config lacks `image_size` (pass it explicitly).
+
+### Mimi with a number of codebooks that changes over time (`mimi_vary.py`)
+- Two schedules on `bria.mp3` (20 s): steps 1→2→8→4→32 (4 s each), and a smooth curve between 1 and 32.
+- Method A (offline): per frame, take the latent decoded with n codebooks, then run the decoder once. Method B (streaming): decode frame by frame (80 ms) with n codebooks per frame, as a live slider would.
+- Both work. A vs B max difference 0.01–0.02 (audio peak 0.53): same sound; small differences from streaming padding.
+- Streaming speed on 2 CPU cores (`taskset -c 2,3`): 47 ms per 80 ms frame (p95 48 ms, max 52 ms), i.e. real time with ~40% margin. Caveat: this server's CPU may be faster than a free HF CPU Space.
+- To check by ear: audible clicks at transitions? Files `test-audio/mimi/vary_*`.
