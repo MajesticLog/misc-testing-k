@@ -68,3 +68,20 @@ Criteria: explainable to the general public, fun or shareable, **reliably hostab
 3. Mimi: CPU speed for encode/decode at several bitrates (number of codebooks).
 4. Hibiki-Zero: VRAM and latency on the L40S.
 5. Kairos: are dated checkpoints public?
+
+## 4. Verified 2026-12-04 (model cards + hands-on tests on the L40S)
+
+Details of each test in `TESTS.md`.
+
+| Project | Weights license (model card) | Gated? | Measured | Hosting implication |
+|---|---|---|---|---|
+| Pocket TTS | CC BY 4.0; prohibited: cloning without consent, deception | voice-cloning weights gated (HF login + accept terms); non-cloning version works without login | 3.5x real time on **2 CPU cores**, 1.4 GB RAM | free CPU Space OK; cloning needs an HF token in the Space |
+| Pocket TTS voices (`tts-voices`) | per voice: CC0, CC BY 4.0, some **CC BY-NC** (expresso, ears) | no | — | attribution for CC BY voices; avoid NC voices if unsure |
+| Mimi | CC BY 4.0 | no | ~10x real time on **2 CPU cores** at all bitrates (0.14–4.4 kbps) | free CPU Space OK |
+| Hibiki-Zero 3B | **CC BY-NC-SA 4.0** | no | 3.4x real time, 13.2 GB VRAM, correct FR→EN translation | GPU needed |
+| STT 1B en/fr | CC BY 4.0 | no | ~4x real time on GPU, accurate EN and FR | GPU (CPU untested) |
+| TTS 1.6B en/fr | CC BY 4.0; cloning only via pre-computed voice embeddings | no | not tested | GPU |
+| OVIE | HF says MIT, but the GitHub repo has **no LICENSE file** | no | 14 ms/view on GPU (0.7 GB), 2.7 s/view on 2 CPU cores | CPU possible but slow; GPU for real time |
+| Kairos (Sequential Helium 6B) | HF: CC BY-SA 4.0; GitHub README: CC BY 4.0 (conflict) | no | 12.6 GB VRAM, ~1 s per answer; year checkpoints 2020–2025 as subfolders | GPU needed; base model needs filtering |
+
+Community in-browser ports of Pocket TTS (listed in its README, not official): WASM (laurentmazare.github.io/pocket-tts), ONNX Runtime Web (HF Space KevinAHM/pocket-tts-web), jax-js (jax-js.com/tts), sherpa-onnx WASM.

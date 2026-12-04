@@ -19,3 +19,6 @@ id_*
 Thumbs.db
 .vscode/
 .idea/
+
+# Test outputs (audio/images from model tests, kept local)
+test-audio/
