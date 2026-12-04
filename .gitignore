@@ -1,0 +1,21 @@
+# Private / local notes (never published)
+CLAUDE.md
+CARNET.md
+GPUaccess.txt
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Secrets
+.env
+*.pem
+id_*
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
