@@ -3,6 +3,10 @@ CLAUDE.md
 CARNET.md
 GPUaccess.txt
 
+# Server runtime files
+server.log
+server.pid
+
 # Python
 __pycache__/
 *.pyc

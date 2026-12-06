@@ -2,6 +2,8 @@
 
 Each entry: date, what was tested, environment(s), result, console errors, and for bugs: cause, how to reproduce, resolution.
 
+Tests of the Mimi demo prototype (web page, browser tests, manual tests) are logged separately in [mimi-layers/TESTS.md](mimi-layers/TESTS.md).
+
 ## 2026-12-04 — GPU instance access
 
 - **What:** SSH connection to the L40S instance and environment check.

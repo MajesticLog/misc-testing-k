@@ -26,7 +26,7 @@ python server.py --en <english clip> --fr <french clip> --port 8765
 # then open http://localhost:8765
 ```
 
-`start_server.sh` (re)starts it on our test machine. Other scripts:
+`start_server.sh` (re)starts it in the background on 2 CPU cores and stops the previous copy: `PYTHON=<python with moshi> EN_CLIP=<clip> FR_CLIP=<clip> ./start_server.sh`. Other scripts:
 - `extract_curve.py`: reads a hand-drawn curve (green line on an image) into one number of codebooks per frame (used for `default_curve.json`, the "Try an example" curve).
 - `apply_curve.py`: applies such a curve to a clip from the command line (frame-by-frame streaming decode).
 

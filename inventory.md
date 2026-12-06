@@ -2,7 +2,7 @@
 
 Snapshot: 2026-12-04. Sources: https://kyutai.org (blog, papers), https://huggingface.co/kyutai (97 models, 13 datasets, 18 collections, 6 Spaces), https://github.com/kyutai-labs (37 repos).
 
-**Reliability:** compiled from listing pages and READMEs. Model cards were not opened, so weight licenses marked "?" are unverified. Nothing has been run yet. Items marked ⚠ must be checked before we rely on them.
+**Reliability:** sections 1–3 were compiled on 2026-12-04 from listing pages and READMEs (weight licenses marked "?" were unverified at that point; items marked ⚠ had to be checked). Section 4 records what was then verified on model cards and by running the models; section 5 adds the three projects shortlisted for a demo (2026-12-05).
 
 ## 1. Projects by family
 
@@ -61,13 +61,13 @@ Criteria: explainable to the general public, fun or shareable, **reliably hostab
 | **Kairos** | ✅ "an AI frozen in time" | ✅ | ⚠ 6B GPU | no | Depends on public dated checkpoints ⚠. |
 | **Kyutai STT** | ✅ semantic VAD, live timestamps | ~ | ⚠ GPU | via Unmute | Better as a component. |
 
-## 3. To verify next
+## 3. To verify next (status as of 2026-12-07)
 
-1. Weight licenses on model cards: Pocket TTS, Hibiki-Zero, TTS 1.6B, OVIE, Kairos.
-2. Pocket TTS: does it run on the free Hugging Face CPU tier with acceptable latency? State of the in-browser ports.
-3. Mimi: CPU speed for encode/decode at several bitrates (number of codebooks).
-4. Hibiki-Zero: VRAM and latency on the L40S.
-5. Kairos: are dated checkpoints public?
+1. Weight licenses on model cards: Pocket TTS, Hibiki-Zero, TTS 1.6B, OVIE, Kairos. → done, section 4 (CASA: section 5).
+2. Pocket TTS: does it run on the free Hugging Face CPU tier with acceptable latency? State of the in-browser ports. → 3.5x real time on 2 CPU cores of the test machine; a real free Space not measured yet.
+3. Mimi: CPU speed for encode/decode at several bitrates (number of codebooks). → done, ~10x real time on 2 cores; variable number of codebooks in real time (`mimi-layers/`).
+4. Hibiki-Zero: VRAM and latency on the L40S. → done, 13.2 GB, 3.4x real time (file mode; live mode not tested).
+5. Kairos: are dated checkpoints public? → yes, see section 5.
 
 ## 4. Verified 2026-12-04 (model cards + hands-on tests on the L40S)
 
@@ -85,3 +85,17 @@ Details of each test in `TESTS.md`.
 | Kairos (Sequential Helium 6B) | HF: CC BY-SA 4.0; GitHub README: CC BY 4.0 (conflict) | no | 12.6 GB VRAM, ~1 s per answer; year checkpoints 2020–2025 as subfolders | GPU needed; base model needs filtering |
 
 Community in-browser ports of Pocket TTS (listed in its README, not official): WASM (laurentmazare.github.io/pocket-tts), ONNX Runtime Web (HF Space KevinAHM/pocket-tts-web), jax-js (jax-js.com/tts), sherpa-onnx WASM.
+
+## 5. Shortlist for a demo (2026-12-05)
+
+Three candidates, one folder each in the repo when work starts. Only one will become the final demo.
+
+| Project | Demo idea | State |
+|---|---|---|
+| **Mimi** | Draw how many codec layers (1–32) a voice gets over time and hear it degrade and rebuild | prototype working: [`mimi-layers/`](mimi-layers/README.md) |
+| **CASA** | Live commentary of a video, possibly as audio description for blind or low-vision people (to be confirmed) | not run yet; facts below come from the model cards and README |
+| **Kairos** | Ask the model questions and guess the year its training data stops at | 4 of 6 yearly checkpoints tested on 2026-12-04 (section 4) |
+
+**CASA** (read 2026-12-05, not tested): code MIT (github.com/kyutai-labs/casa). Weights CC BY-NC-SA 4.0, plus the Qwen Research License (frozen Qwen2.5-VL image encoder). Models of 2–3B parameters; `CASA-Qwen2_5-VL-3B-LiveCC` is fine-tuned for live video captioning (frames at 2 fps), English only, on transcripts of what people say over their videos (Live-WhisperX-526K), so it may comment rather than describe. Official scripts caption a video, narrate it with Pocket TTS, and provide a Gradio live UI. Reported on H100: ~74 ms per frame to first token, ~40 tokens/s, ~8 GiB, flat over 512 frames (a token-insertion model grows to 63 GiB). Requires flash-attention.
+
+**Kairos** (model card read 2026-12-05): `kyutai/Sequential_Helium_6B` has one checkpoint per year of training data, 2020 to 2025 (root = 2025; 2021 and 2023 not downloaded yet), all starting in 2018, plus "shuffled" controls trained on the same data in random order (2020, 2024, 2025). Base models, not chat models: questions must be phrased as text to complete. Trained on 24 European languages. Benchmark: `kyutai/KairosQA` (7,000+ dated questions; license to check). The repo root now lists a `config.json` (it was missing when tested on 2026-12-04; to re-check).

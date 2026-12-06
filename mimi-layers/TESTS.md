@@ -42,3 +42,9 @@ Each entry: date, what was tested, environment(s), result, console errors, and f
 - **What:** a curve drawn freehand on the empty chart (8 → 1 → 16 layers, then a dip and a final rise), played with the English voice.
 - **Result:** works. Recording shows the drawing with the filled-in end drawn lighter, "Rebuilding the voice…", playback with moving playhead and readout (1 layer · 0.14 kbit/s to 18 layers · 2.48 kbit/s), "rebuilt in 330 ms", then "Done".
 - **Recording:** `media/manual-test-freehand.mp4` (sound) and `.gif` (preview), trimmed at 10.1 s from the original 10.8 s to drop the screen recorder's overlay and final black frame. Soundtrack checked with ffmpeg `silencedetect`: sound only from 5.0 to 10.0 s, i.e. the 5 s clip played by the demo (no microphone).
+
+## 2026-12-07 — Generic start script, line endings
+
+- **Change:** `start_server.sh` no longer contains paths of the test machine: it runs from its own folder and takes `PYTHON`, `EN_CLIP`, `FR_CLIP`, `CORES` as environment variables.
+- **Bug found:** the script copied from a Windows checkout failed on Linux (`$'\r': command not found`, `cd: $'...\r': No such file or directory`). Cause: git on Windows converts text files to Windows line endings (CRLF) in the working copy; bash does not accept them. Reproduce: check out on Windows with `core.autocrlf=true`, copy `start_server.sh` to Linux, run it. Resolution: `.gitattributes` with `*.sh text eol=lf`, so shell scripts always keep Unix line endings.
+- **Retest on the instance:** without clips the script stops with `set EN_CLIP to an English voice clip`; with clips it stops the previous server (by PID) and starts a new one, ready in 1.5 s; page reachable through the tunnel. `ui_test.cjs` and `freehand_test.cjs` rerun in Chromium desktop, Firefox desktop and Chromium mobile: all pass, no console errors.
