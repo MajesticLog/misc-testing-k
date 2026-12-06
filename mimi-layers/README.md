@@ -4,11 +4,11 @@ A small web demo of [Mimi](https://huggingface.co/kyutai/mimi), the neural audio
 
 ![Drawing a curve on the empty chart, then playing it](media/manual-test-freehand.gif)
 
-Video with sound: [media/manual-test-freehand.mp4](media/manual-test-freehand.mp4)
-
+Video with sound:
 
 https://github.com/user-attachments/assets/3b1312d0-f46f-40ec-ba04-aeb40c2b42a3
 
+The same video is in the repository (download): [media/manual-test-freehand.mp4](media/manual-test-freehand.mp4)
 
 **Status:** work in progress, tested locally through an SSH tunnel; not hosted yet.
 

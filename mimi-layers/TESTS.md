@@ -48,3 +48,11 @@ Each entry: date, what was tested, environment(s), result, console errors, and f
 - **Change:** `start_server.sh` no longer contains paths of the test machine: it runs from its own folder and takes `PYTHON`, `EN_CLIP`, `FR_CLIP`, `CORES` as environment variables.
 - **Bug found:** the script copied from a Windows checkout failed on Linux (`$'\r': command not found`, `cd: $'...\r': No such file or directory`). Cause: git on Windows converts text files to Windows line endings (CRLF) in the working copy; bash does not accept them. Reproduce: check out on Windows with `core.autocrlf=true`, copy `start_server.sh` to Linux, run it. Resolution: `.gitattributes` with `*.sh text eol=lf`, so shell scripts always keep Unix line endings.
 - **Retest on the instance:** without clips the script stops with `set EN_CLIP to an English voice clip`; with clips it stops the previous server (by PID) and starts a new one, ready in 1.5 s; page reachable through the tunnel. `ui_test.cjs` and `freehand_test.cjs` rerun in Chromium desktop, Firefox desktop and Chromium mobile: all pass, no console errors.
+
+## 2026-12-07 — Video link in the README did not play
+
+- **Reported by Zoé:** clicking the MP4 link in `README.md` on GitHub downloads the file instead of playing it.
+- **Reproduced:** GitHub's page for the file has no `<video>` player, only "View raw" / "Download raw file"; the raw file is served as `application/octet-stream`, so browsers download it.
+- **Cause:** GitHub does not play video files stored in a repository. It plays videos uploaded through its web editor (hosted under `github.com/user-attachments/assets/...`) when the address is alone on a line of a README.
+- **First attempt:** video uploaded in an edit that was then cancelled: its address answered `404 Not Found` without being logged in (visible only to the uploader). Not used.
+- **Resolution:** Zoé uploaded the video in a README edit and committed it on GitHub. Checked logged out: the address serves the file (byte-identical to `media/manual-test-freehand.mp4`), and the README page contains a `<video>` player. The repository link is kept and labelled as a download.
