@@ -35,3 +35,10 @@ Each entry: date, what was tested, environment(s), result, console errors, and f
   - `ui_test.cjs` (updated for the new buttons): empty start with Play disabled, *Try an example*, drawing, playback, French full quality, *Clear* empties the chart and disables Play. All pass.
   - No console errors or warnings. Screenshots checked: empty chart with hint, filled-in end drawn lighter.
   - A mistake in the first version of the updated freehand test (the "starts empty" check ran after the stroke) was fixed in the test, not the page.
+
+## 2026-12-06 — Manual test by Zoé (screen recording)
+
+- **Environment:** desktop browser on Windows, page served from the instance through the SSH tunnel (`http://localhost:8765`).
+- **What:** a curve drawn freehand on the empty chart (8 → 1 → 16 layers, then a dip and a final rise), played with the English voice.
+- **Result:** works. Recording shows the drawing with the filled-in end drawn lighter, "Rebuilding the voice…", playback with moving playhead and readout (1 layer · 0.14 kbit/s to 18 layers · 2.48 kbit/s), "rebuilt in 330 ms", then "Done".
+- **Recording:** `media/manual-test-freehand.mp4` (sound) and `.gif` (preview), trimmed at 10.1 s from the original 10.8 s to drop the screen recorder's overlay and final black frame. Soundtrack checked with ffmpeg `silencedetect`: sound only from 5.0 to 10.0 s, i.e. the 5 s clip played by the demo (no microphone).
