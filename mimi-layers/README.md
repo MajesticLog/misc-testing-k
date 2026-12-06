@@ -6,6 +6,10 @@ A small web demo of [Mimi](https://huggingface.co/kyutai/mimi), the neural audio
 
 Video with sound: [media/manual-test-freehand.mp4](media/manual-test-freehand.mp4)
 
+
+https://github.com/user-attachments/assets/3b1312d0-f46f-40ec-ba04-aeb40c2b42a3
+
+
 **Status:** work in progress, tested locally through an SSH tunnel; not hosted yet.
 
 ## How it works
