@@ -27,8 +27,13 @@ async function run(env) {
   await page.goto(BASE);
   await page.getByText("Ready.").waitFor({ timeout: 15000 });
   check(true, "page loads, config received");
+  const empty = await page.evaluate(() => curve.slice());
+  check(empty.length === 62 && empty.every((v) => v === null), "chart starts empty (62 frames, nothing drawn)");
+  check(await page.locator("#play").isDisabled(), "Play my curve is disabled while nothing is drawn");
+  await page.getByRole("button", { name: "Try an example" }).click();
   const before = await page.evaluate(() => curve.slice());
-  check(before.length === 62, `default curve has 62 frames (${before.length})`);
+  check(JSON.stringify(before) === JSON.stringify(await page.evaluate(() => cfg.default_curve)), "Try an example loads the example curve");
+  check(!(await page.locator("#play").isDisabled()), "Play my curve is enabled once a curve exists");
 
   // Draw a stroke from low-left to high-right across the middle of the chart
   const box = await page.locator("#board").boundingBox();
@@ -70,10 +75,11 @@ async function run(env) {
   check(res2.status() === 200 && sent2.voice === "fr" && sent2.codebooks.every((v) => v === 32), "full quality sends 32 layers, French voice");
   await page.getByText("Playing").waitFor({ timeout: 5000 });
 
-  // Reset stops playback and restores the example curve
-  await page.getByRole("button", { name: "Reset" }).click();
-  const reset = await page.evaluate(() => curve.slice());
-  check(JSON.stringify(reset) === JSON.stringify(before), "reset restores the example curve");
+  // Clear stops playback and empties the chart
+  await page.getByRole("button", { name: "Clear" }).click();
+  const cleared = await page.evaluate(() => curve.slice());
+  check(cleared.every((v) => v === null) && (await page.locator("#play").isDisabled()), "Clear empties the chart and disables Play my curve");
+  await page.screenshot({ path: `${OUT}/${env.name}_cleared.png` });
 
   await browser.close();
   return { env: env.name, log, problems };

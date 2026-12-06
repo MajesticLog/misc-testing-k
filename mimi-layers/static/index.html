@@ -30,7 +30,8 @@
 <div class="row">
   <button id="play" class="primary">Play my curve</button>
   <button id="full">Play full quality (32 layers)</button>
-  <button id="reset">Reset</button>
+  <button id="example">Try an example</button>
+  <button id="clear">Clear</button>
   <label>Voice
     <select id="voice">
       <option value="en">English</option>
@@ -56,9 +57,23 @@ const buttons = [...document.querySelectorAll("button")];
 const KBPS_PER_LAYER = 12.5 * 11 / 1000; // 12.5 frames/s × 11 bits per token
 
 let cfg = null;          // from /api/config
-let curve = [];          // one value per frame, 1..32 (can be fractional while drawing)
+let curve = [];          // one value per frame, 1..32 (fractional while drawing), or null where nobody drew
 let audioCtx = null;
 let playing = null;      // {source, start, codebooks}
+
+// The curve that will be played: whole numbers, and every frame nobody drew takes the
+// value of the nearest drawn frame (so a stroke stopping short of an edge continues to it).
+// Returns null if nothing has been drawn.
+function playedCurve() {
+  const drawn = curve.map((v, f) => (v === null ? null : f)).filter((f) => f !== null);
+  if (!drawn.length) return null;
+  return curve.map((v, f) => {
+    if (v !== null) return Math.round(v);
+    const nearest = drawn.reduce((a, b) => (Math.abs(b - f) < Math.abs(a - f) ? b : a));
+    return Math.round(curve[nearest]);
+  });
+}
+const emptyCurve = () => new Array(cfg.frames).fill(null);
 
 // Plot area inside the canvas, leaving room for axis labels
 const PAD = { left: 44, right: 12, top: 12, bottom: 30 };
@@ -85,15 +100,30 @@ function draw(playFrame = null) {
   ctx.save(); ctx.translate(10, PAD.top + plotH() / 2 + 20); ctx.rotate(-Math.PI / 2);
   ctx.fillText("layers", 0, 0); ctx.restore();
 
-  // the curve, drawn as steps: that is exactly what will be played
-  ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue("--curve"); ctx.lineWidth = 3;
-  ctx.beginPath();
-  curve.forEach((v, f) => {
-    const y = yOfLayers(Math.round(v));
-    if (f === 0) ctx.moveTo(xOfFrame(f), y); else ctx.lineTo(xOfFrame(f), y);
-    ctx.lineTo(xOfFrame(f + 1), y);
-  });
-  ctx.stroke();
+  const played = playedCurve();
+  if (!played) {
+    // empty chart: invite to draw
+    ctx.fillStyle = "#999"; ctx.font = "18px system-ui"; ctx.textAlign = "center";
+    ctx.fillText("Draw a curve here", PAD.left + plotW() / 2, PAD.top + plotH() / 2);
+    ctx.textAlign = "start";
+  } else {
+    // what will be played, drawn as steps: light where nobody drew (filled in), solid where drawn
+    const green = getComputedStyle(document.body).getPropertyValue("--curve");
+    for (const pass of ["filled", "drawn"]) {
+      ctx.strokeStyle = green; ctx.lineWidth = 3; ctx.globalAlpha = pass === "filled" ? 0.3 : 1;
+      ctx.beginPath();
+      let prevY = null;
+      played.forEach((v, f) => {
+        const y = yOfLayers(v);
+        const show = pass === "filled" || curve[f] !== null;
+        if (show && prevY !== null) ctx.lineTo(xOfFrame(f), y); else if (show) ctx.moveTo(xOfFrame(f), y);
+        if (show) ctx.lineTo(xOfFrame(f + 1), y);
+        prevY = show ? y : null;
+      });
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
 
   if (playFrame !== null) {
     const x = xOfFrame(playFrame);
@@ -122,6 +152,7 @@ function paint(p) {
   }
   last = p;
   draw();
+  setBusy(false);
   readout.textContent = describe(Math.round(p.layers));
 }
 board.addEventListener("pointerdown", (ev) => { if (!cfg) return; board.setPointerCapture(ev.pointerId); last = null; paint(pointerToCurve(ev)); });
@@ -133,7 +164,13 @@ function describe(n) {
 }
 
 // ---- playback ----
-function setBusy(busy) { buttons.forEach((b) => (b.disabled = busy)); }
+// While a request is running every button waits; otherwise only "Play my curve" needs a drawing
+function setBusy(busy) {
+  buttons.forEach((b) => (b.disabled = busy));
+  const play = document.getElementById("play");
+  if (!busy && !playedCurve()) play.disabled = true;
+  play.title = playedCurve() ? "" : "Draw a curve first";
+}
 
 async function play(codebooks) {
   stop();
@@ -174,16 +211,20 @@ function stop() {
   if (playing) { playing.source.onended = null; playing.source.stop(); playing = null; draw(); }
 }
 
-document.getElementById("play").onclick = () => play(curve.map((v) => Math.round(v)));
+document.getElementById("play").onclick = () => { const c = playedCurve(); if (c) play(c); };
 document.getElementById("full").onclick = () => play(new Array(cfg.frames).fill(cfg.max_codebooks));
-document.getElementById("reset").onclick = () => { stop(); curve = cfg.default_curve.slice(); draw(); readout.textContent = "—"; };
+function setCurve(values, message) { stop(); curve = values; draw(); setBusy(false); readout.textContent = "—"; statusEl.textContent = message; }
+document.getElementById("example").onclick = () => setCurve(cfg.default_curve.slice(), "Example loaded. Press Play, or draw over it.");
+document.getElementById("clear").onclick = () => setCurve(emptyCurve(), "Cleared. Draw a curve, then press Play.");
 
+setBusy(true); // nothing works until the settings are loaded
 (async () => {
   try {
     cfg = await (await fetch("/api/config")).json();
-    curve = cfg.default_curve.slice();
+    curve = emptyCurve();
     draw();
-    statusEl.textContent = "Ready. Draw on the chart, then press Play.";
+    setBusy(false);
+    statusEl.textContent = "Ready. Draw a curve, then press Play.";
   } catch (err) {
     statusEl.textContent = "Cannot reach the server: " + err.message;
   }
