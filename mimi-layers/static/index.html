@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draw the layers — Mimi</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --ink: #1d1d1f; --muted: #666; --curve: #19a34a; --accent: #2b59c3; }
+  body { font-family: system-ui, sans-serif; color: var(--ink); max-width: 860px; margin: 2rem auto; padding: 0 1rem; line-height: 1.45; }
+  h1 { font-size: 1.6rem; margin-bottom: .2rem; }
+  .lead { color: var(--muted); margin-top: 0; }
+  #board { width: 100%; height: auto; border: 1px solid #ccc; border-radius: 8px; touch-action: none; cursor: crosshair; background: #fff; }
+  .row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .8rem 0; }
+  button { font: inherit; padding: .45rem .9rem; border-radius: 6px; border: 1px solid #999; background: #f5f5f5; cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: wait; }
+  #readout { font-variant-numeric: tabular-nums; min-width: 16rem; }
+  #status { color: var(--muted); font-size: .9rem; }
+  .explain { font-size: .95rem; }
+  footer { margin-top: 2rem; font-size: .8rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<h1>Draw the layers</h1>
+<p class="lead">Mimi, Kyutai's audio codec, turns speech into tokens: 12.5 frames per second, each frame a stack of up to 32 layers. Draw how many layers the voice gets over time, then listen.</p>
+
+<canvas id="board" width="840" height="380" aria-label="Drawing area: time from 0 to 5 seconds across, number of Mimi layers from 1 to 32 up"></canvas>
+
+<div class="row">
+  <button id="play" class="primary">Play my curve</button>
+  <button id="full">Play full quality (32 layers)</button>
+  <button id="reset">Reset</button>
+  <label>Voice
+    <select id="voice">
+      <option value="en">English</option>
+      <option value="fr">French</option>
+    </select>
+  </label>
+</div>
+<div class="row">
+  <span id="readout">—</span>
+  <span id="status" role="status" aria-live="polite">Loading…</span>
+</div>
+
+<p class="explain">With only the first layer, you can still follow the words, but the voice sounds robotic: that layer mostly carries <em>what</em> is said. The next layers add <em>how</em> it sounds. One layer costs 0.14 kbit/s; 32 layers, 4.4 kbit/s — still about 30 times less than an MP3.</p>
+
+<footer>Mimi by <a href="https://kyutai.org">Kyutai</a>, weights under CC BY 4.0. English clip: Kyutai sample; French clip: generated with Kyutai's Pocket TTS.</footer>
+
+<script>
+const board = document.getElementById("board");
+const ctx = board.getContext("2d");
+const readout = document.getElementById("readout");
+const statusEl = document.getElementById("status");
+const buttons = [...document.querySelectorAll("button")];
+const KBPS_PER_LAYER = 12.5 * 11 / 1000; // 12.5 frames/s × 11 bits per token
+
+let cfg = null;          // from /api/config
+let curve = [];          // one value per frame, 1..32 (can be fractional while drawing)
+let audioCtx = null;
+let playing = null;      // {source, start, codebooks}
+
+// Plot area inside the canvas, leaving room for axis labels
+const PAD = { left: 44, right: 12, top: 12, bottom: 30 };
+const plotW = () => board.width - PAD.left - PAD.right;
+const plotH = () => board.height - PAD.top - PAD.bottom;
+const xOfFrame = (f) => PAD.left + f / cfg.frames * plotW();
+const yOfLayers = (n) => PAD.top + (1 - (n - 1) / (cfg.max_codebooks - 1)) * plotH();
+
+function draw(playFrame = null) {
+  ctx.clearRect(0, 0, board.width, board.height);
+  // grid and labels
+  ctx.font = "12px system-ui"; ctx.fillStyle = "#666"; ctx.strokeStyle = "#e4e4e4"; ctx.lineWidth = 1;
+  for (const n of [1, 8, 16, 24, 32]) {
+    const y = yOfLayers(n);
+    ctx.beginPath(); ctx.moveTo(PAD.left, y); ctx.lineTo(board.width - PAD.right, y); ctx.stroke();
+    ctx.fillText(String(n), 14, y + 4);
+  }
+  const seconds = cfg.frames / cfg.frame_rate;
+  for (let s = 0; s <= Math.floor(seconds); s++) {
+    const x = PAD.left + s / seconds * plotW();
+    ctx.beginPath(); ctx.moveTo(x, PAD.top); ctx.lineTo(x, PAD.top + plotH()); ctx.stroke();
+    ctx.fillText(s + " s", x - 8, board.height - 10);
+  }
+  ctx.save(); ctx.translate(10, PAD.top + plotH() / 2 + 20); ctx.rotate(-Math.PI / 2);
+  ctx.fillText("layers", 0, 0); ctx.restore();
+
+  // the curve, drawn as steps: that is exactly what will be played
+  ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue("--curve"); ctx.lineWidth = 3;
+  ctx.beginPath();
+  curve.forEach((v, f) => {
+    const y = yOfLayers(Math.round(v));
+    if (f === 0) ctx.moveTo(xOfFrame(f), y); else ctx.lineTo(xOfFrame(f), y);
+    ctx.lineTo(xOfFrame(f + 1), y);
+  });
+  ctx.stroke();
+
+  if (playFrame !== null) {
+    const x = xOfFrame(playFrame);
+    ctx.strokeStyle = "#d33"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, PAD.top); ctx.lineTo(x, PAD.top + plotH()); ctx.stroke();
+  }
+}
+
+// ---- drawing with mouse, pen or finger ----
+let last = null; // previous pointer position, in (frame, layers)
+function pointerToCurve(ev) {
+  const r = board.getBoundingClientRect();
+  const x = (ev.clientX - r.left) * board.width / r.width;
+  const y = (ev.clientY - r.top) * board.height / r.height;
+  const frame = Math.max(0, Math.min(cfg.frames - 1, Math.floor((x - PAD.left) / plotW() * cfg.frames)));
+  const layers = Math.max(1, Math.min(cfg.max_codebooks, 1 + (1 - (y - PAD.top) / plotH()) * (cfg.max_codebooks - 1)));
+  return { frame, layers };
+}
+function paint(p) {
+  // fill every frame between the previous point and this one, so fast strokes leave no gaps
+  const a = last || p;
+  const [lo, hi] = a.frame <= p.frame ? [a, p] : [p, a];
+  for (let f = lo.frame; f <= hi.frame; f++) {
+    const t = hi.frame === lo.frame ? 1 : (f - lo.frame) / (hi.frame - lo.frame);
+    curve[f] = lo.layers + t * (hi.layers - lo.layers);
+  }
+  last = p;
+  draw();
+  readout.textContent = describe(Math.round(p.layers));
+}
+board.addEventListener("pointerdown", (ev) => { if (!cfg) return; board.setPointerCapture(ev.pointerId); last = null; paint(pointerToCurve(ev)); });
+board.addEventListener("pointermove", (ev) => { if (board.hasPointerCapture(ev.pointerId)) paint(pointerToCurve(ev)); });
+board.addEventListener("pointerup", () => { last = null; });
+
+function describe(n) {
+  return `${n} layer${n > 1 ? "s" : ""} · ${(n * KBPS_PER_LAYER).toFixed(2)} kbit/s`;
+}
+
+// ---- playback ----
+function setBusy(busy) { buttons.forEach((b) => (b.disabled = busy)); }
+
+async function play(codebooks) {
+  stop();
+  setBusy(true);
+  statusEl.textContent = "Rebuilding the voice…";
+  try {
+    audioCtx = audioCtx || new AudioContext();
+    const res = await fetch("/api/render", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ voice: document.getElementById("voice").value, codebooks }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const ms = res.headers.get("X-Render-Ms");
+    const buffer = await audioCtx.decodeAudioData(await res.arrayBuffer());
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(audioCtx.destination);
+    source.onended = () => { if (playing && playing.source === source) { playing = null; draw(); readout.textContent = "—"; statusEl.textContent = "Done. Draw again or play again."; } };
+    playing = { source, start: audioCtx.currentTime, codebooks };
+    source.start();
+    statusEl.textContent = `Playing (rebuilt in ${ms} ms).`;
+    requestAnimationFrame(tick);
+  } catch (err) {
+    statusEl.textContent = "Something went wrong: " + err.message;
+  } finally {
+    setBusy(false);
+  }
+}
+function tick() {
+  if (!playing) return;
+  const frame = Math.min(cfg.frames - 1, Math.floor((audioCtx.currentTime - playing.start) * cfg.frame_rate));
+  draw(frame + 0.5);
+  readout.textContent = describe(playing.codebooks[frame]);
+  requestAnimationFrame(tick);
+}
+function stop() {
+  if (playing) { playing.source.onended = null; playing.source.stop(); playing = null; draw(); }
+}
+
+document.getElementById("play").onclick = () => play(curve.map((v) => Math.round(v)));
+document.getElementById("full").onclick = () => play(new Array(cfg.frames).fill(cfg.max_codebooks));
+document.getElementById("reset").onclick = () => { stop(); curve = cfg.default_curve.slice(); draw(); readout.textContent = "—"; };
+
+(async () => {
+  try {
+    cfg = await (await fetch("/api/config")).json();
+    curve = cfg.default_curve.slice();
+    draw();
+    statusEl.textContent = "Ready. Draw on the chart, then press Play.";
+  } catch (err) {
+    statusEl.textContent = "Cannot reach the server: " + err.message;
+  }
+})();
+</script>
+</body>
+</html>
